@@ -257,6 +257,298 @@ POST /shorten
 ```
 
 ---
+# Module Design
+
+## 1. UI Module
+
+### Responsibility
+
+Provides a user-friendly interface for interacting with the Tiny URL service.
+
+### Functions
+
+* Accept URL input from users.
+* Display generated short URLs.
+* Send requests to the backend service.
+* Display error messages and responses.
+
+---
+
+## 2. BFF/API Module
+
+### Responsibility
+
+Acts as the central entry point for all client requests and coordinates communication between different system components.
+
+### Functions
+
+* Receive requests from UI.
+* Validate user input.
+* Invoke hashing service.
+* Communicate with Redis cache.
+* Communicate with database.
+* Return responses to users.
+
+---
+
+## 3. Hash Service Module
+
+### Responsibility
+
+Generates short codes using SHA-256 hashing.
+
+### Functions
+
+* Generate SHA-256 hash values.
+* Extract short codes.
+* Perform collision validation.
+* Return unique short codes.
+
+---
+
+## 4. Cache Module
+
+### Responsibility
+
+Stores frequently accessed URL mappings in Redis Cache.
+
+### Functions
+
+* Retrieve URL mappings from cache.
+* Store URL mappings in cache.
+* Manage cache entries using LRU policy.
+
+---
+
+## 5. Database Module
+
+### Responsibility
+
+Stores URL mappings permanently.
+
+### Functions
+
+* Save URL mappings.
+* Retrieve original URLs.
+* Validate uniqueness of short codes.
+
+---
+
+## 6. Redirect Module
+
+### Responsibility
+
+Redirects users from shortened URLs to original URLs.
+
+### Functions
+
+* Lookup URL mappings.
+* Retrieve original URLs.
+* Trigger HTTP redirection.
+
+---
+
+# Function Design
+
+## Hash Service
+
+### Function
+
+generate_short_code(url)
+
+### Purpose
+
+Generates a SHA-256 based short code from the original URL.
+
+### Input
+
+https://www.google.com
+
+### Output
+
+7665e7
+
+---
+
+## Cache Service
+
+### Function
+
+get_from_cache(short_code)
+
+### Purpose
+
+Retrieves URL mappings from Redis Cache.
+
+### Input
+
+7665e7
+
+### Output
+
+https://www.google.com
+
+---
+
+### Function
+
+store_in_cache(short_code, long_url)
+
+### Purpose
+
+Stores URL mappings in Redis Cache.
+
+### Input
+
+7665e7, https://www.google.com
+
+### Output
+
+Mapping stored successfully.
+
+---
+
+## Database Service
+
+### Function
+
+save_url_mapping(short_code, long_url)
+
+### Purpose
+
+Stores URL mappings permanently in the database.
+
+### Input
+
+7665e7, https://www.google.com
+
+### Output
+
+Mapping stored successfully.
+
+---
+
+### Function
+
+get_original_url(short_code)
+
+### Purpose
+
+Retrieves the original URL corresponding to a short code.
+
+### Input
+
+7665e7
+
+### Output
+
+https://www.google.com
+
+---
+
+## Redirect Service
+
+### Function
+
+redirect_to_url(short_code)
+
+### Purpose
+
+Redirects users to the original URL.
+
+### Input
+
+7665e7
+
+### Output
+
+HTTP 302 Redirect
+
+---
+
+# Workflow Design
+
+## Workflow 1: URL Shortening
+
+### Step 1
+
+User enters a long URL through the UI.
+
+### Step 2
+
+UI sends a request to:
+
+POST /shorten
+
+### Step 3
+
+The BFF/API layer validates the URL.
+
+### Step 4
+
+The Hash Service generates a SHA-256 hash.
+
+### Step 5
+
+A short code is extracted from the hash.
+
+### Step 6
+
+Collision validation is performed.
+
+### Step 7
+
+The URL mapping is stored in the database.
+
+### Step 8
+
+The generated short URL is returned to the user.
+
+---
+
+## Workflow 2: URL Redirection
+
+### Step 1
+
+User accesses the shortened URL.
+
+### Step 2
+
+The BFF/API layer extracts the short code.
+
+### Step 3
+
+Redis Cache is checked for the URL mapping.
+
+### Step 4 - Cache Hit
+
+If the URL mapping exists in Redis:
+
+* Retrieve original URL.
+* Redirect user immediately.
+
+### Step 5 - Cache Miss
+
+If the URL mapping does not exist in Redis:
+
+* Query database.
+* Retrieve original URL.
+* Store result in Redis.
+* Redirect user.
+
+---
+
+## Workflow Summary
+
+URL Shortening:
+
+User → UI → BFF → Hash Service → Database → User
+
+URL Redirection:
+
+User → UI → BFF → Redis Cache → Database (if needed) → Redirect User
+
+---
 
 ## Redirect URL
 
